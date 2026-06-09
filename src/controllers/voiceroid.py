@@ -57,7 +57,6 @@ class VoiceroidController:
             time.sleep(0.3)
             self.current_emotion = emotion
             print(f"  感情プリセット変更: {emotion} → {preset_name}")
-            send_keys('{ENTER}')
  
         except Exception as e:
             print(f"  感情プリセット変更失敗（{emotion}）: {e}")

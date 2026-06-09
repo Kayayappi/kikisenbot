@@ -93,7 +93,9 @@ class MyBot(commands.Bot):
             text_to_speak = message.content
  
             # ★ 感情分析（元テキストで判定）
-            emotion = get_teto_emotion(text_to_speak)
+            # 同期APIコールなのでrun_in_executorでラップしイベントループのブロックを防ぐ
+            loop = asyncio.get_event_loop()
+            emotion = await loop.run_in_executor(None, get_teto_emotion, text_to_speak)
  
             # 1. URLが含まれている場合はGeminiで要約
             if re.search(self.url_pattern, text_to_speak):
