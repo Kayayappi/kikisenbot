@@ -8,10 +8,10 @@ from pywinauto.keyboard import send_keys
 # ComboBox内の表示名 → 内部名
 # ※ VOICEPEAKのドロップダウンに表示される実際の名前に合わせてください
 EMOTION_PRESET_MAP = {
-    "teto-overactive": "Overactive",
+    "teto-overactive": "High",
     "teto-low-key": "Low",
     "teto-whisper": "Whisper",
-    "teto-powerful": "Powerful",
+    "teto-powerful": "Power",
     "teto-sweet": "Sweet",
 }
  
