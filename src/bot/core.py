@@ -7,7 +7,6 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 import asyncio
-import config
 import re
 from src.controllers.voiceroid import VoiceroidController
 from src.bot.emotion_analyzer import get_teto_emotion
@@ -63,7 +62,7 @@ class MyBot(commands.Bot):
             
             if wav_path1 and os.path.exists(wav_path1):
                 # 🔴 仮想デバイスではなく、WAVファイルを直接FFmpegに読み込ませる
-                source1 = discord.FFmpegPCMAudio(wav_path1, executable=config.FFMPEG_PATH)
+                source1 = discord.FFmpegPCMAudio(wav_path1, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
                 vc.play(source1)
                 # 🔴 再生が終わるまで待機
                 while vc.is_playing():
@@ -76,7 +75,7 @@ class MyBot(commands.Bot):
             # B. Geminiの回答を喋る
             wav_path2 = await loop.run_in_executor(None, self.v_ctrl.create_voice_file, answer_text, "teto-sweet")
             if wav_path2 and os.path.exists(wav_path2):
-                source2 = discord.FFmpegPCMAudio(wav_path2, executable=config.FFMPEG_PATH)
+                source2 = discord.FFmpegPCMAudio(wav_path2, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
                 vc.play(source2)
                 # 再生が終わるまで待機
                 while vc.is_playing():
@@ -105,7 +104,7 @@ class MyBot(commands.Bot):
             
             if wav_path and os.path.exists(wav_path):
                 # 🔴 WAVファイルを直接FFmpegに読み込ませて再生
-                source = discord.FFmpegPCMAudio(wav_path, executable=config.FFMPEG_PATH)
+                source = discord.FFmpegPCMAudio(wav_path, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
                 vc.play(source)
                 
                 # 🔴 再生が終わるまで待機
