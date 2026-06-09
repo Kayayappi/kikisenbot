@@ -2,20 +2,29 @@ import time
 import pyperclip
 from pywinauto import Application
 from pywinauto.keyboard import send_keys
- 
- 
-# VOICEPEAKプリセット名のマッピング
-# ComboBox内の表示名 → 内部名
-# ※ VOICEPEAKのドロップダウンに表示される実際の名前に合わせてください
-EMOTION_PRESET_MAP = {
-    "teto-overactive": "High",
-    "teto-low-key": "Low",
-    "teto-whisper": "Whisper",
-    "teto-powerful": "Power",
-    "teto-sweet": "Sweet",
+
+
+# 感情プリセットごとのバー値定義 (0-100)
+# 順序: [High, Low, Whisper, Power, Sweet]
+EMOTION_BAR_VALUES = {
+    "teto-overactive": [100, 0, 0, 0, 0],
+    "teto-low-key":    [0, 100, 0, 0, 0],
+    "teto-whisper":    [0, 0, 100, 0, 0],
+    "teto-powerful":   [0, 0, 0, 100, 0],
+    "teto-sweet":      [0, 0, 0, 0, 100],
 }
- 
- 
+
+# 感情バーのpywinauto識別子 (High, Low, Whisper, Power, Sweet の順)
+# ※ VOICEPEAKのUIツリーで「感情」セクション内のCustomコントロール
+EMOTION_BAR_IDS = [
+    '感情Custom3',   # High
+    '感情Custom6',   # Low
+    '感情Custom9',   # Whisper
+    '感情Custom12',  # Power
+    '感情Custom15',  # Sweet
+]
+
+
 class VoiceroidController:
     def __init__(self):
         self.exe_name = "voicepeak.exe"
@@ -27,51 +36,47 @@ class VoiceroidController:
         dlg = app.window(title_re=".*Voicepeak.*", found_index=0)
         dlg.set_focus()
         return dlg
- 
+
     def set_emotion(self, dlg, emotion: str):
         """
-        VOICEPEAKの感情プリセットComboBoxを操作して切り替える
- 
+        VOICEPEAKの感情バーを直接操作して感情を設定する
+
         Args:
             dlg: VOICEPEAKのダイアログ
             emotion: "teto-overactive" | "teto-low-key" | "teto-whisper" |
                      "teto-powerful" | "teto-sweet"
         """
         if self.current_emotion == emotion:
-            return  # 同じプリセットなら切り替え不要
- 
-        # VOICEPEAK上の表示名を取得
-        preset_name = EMOTION_PRESET_MAP.get(emotion, "Low")
- 
+            return
+
+        values = EMOTION_BAR_VALUES.get(emotion, [0, 100, 0, 0, 0])
+
         try:
-            # 感情プリセットのComboBoxを取得
-            # control_type="ComboBox" の2番目（found_index=1）が感情用
-            # ※ 1番目(found_index=0)は「バージョン」の「最新」ComboBox
-            emotion_combo = dlg.child_window(control_type="ComboBox", found_index=1)
-            emotion_combo.click_input()
-            time.sleep(0.3)
- 
-            # ドロップダウンからプリセット名を選択
-            # ComboBoxを展開した後、リストアイテムをクリック
-            try:
-                preset_item = dlg.child_window(title=preset_name, control_type="ListItem")
-                preset_item.click_input()
-            except Exception:
-                # ListItemが見つからない場合、テキスト入力で選択を試みる
-                emotion_combo.type_keys(preset_name, with_spaces=True)
-                send_keys('{ENTER}')
- 
-            time.sleep(0.3)
+            for bar_id, value in zip(EMOTION_BAR_IDS, values):
+                bar = dlg[bar_id]
+                rect = bar.rectangle()
+                width = rect.right - rect.left
+                height = rect.bottom - rect.top
+
+                # 値(0-100)に応じてバー上のクリック位置を計算
+                click_x = max(1, int(width * value / 100))
+                if click_x >= width:
+                    click_x = width - 1
+                click_y = height // 2
+
+                bar.click_input(coords=(click_x, click_y))
+                time.sleep(0.1)
+
             self.current_emotion = emotion
-            print(f"  感情プリセット変更: {emotion} → {preset_name}")
- 
+            print(f"  感情バー設定完了: {emotion}")
+
         except Exception as e:
-            print(f"  感情プリセット変更失敗（{emotion}）: {e}")
- 
+            print(f"  感情バー設定失敗（{emotion}）: {e}")
+
     def speak(self, text, emotion: str = "teto-low-key"):
         """
-        VOICEPEAK重音テトにテキストを入力し、感情プリセットを設定して再生する
- 
+        VOICEPEAK重音テトにテキストを入力し、感情を設定して再生する
+
         Args:
             text: 読み上げるテキスト
             emotion: 感情プリセット名
@@ -81,30 +86,30 @@ class VoiceroidController:
             # 1. VOICEPEAKに接続
             dlg = self._get_main_dialog()
             time.sleep(0.3)
- 
-            # 2. ★ 感情プリセットを設定
+
+            # 2. 感情バーを設定
             self.set_emotion(dlg, emotion)
- 
+
             # 3. テキストエリアをクリックしてフォーカス
             input_area = dlg.child_window(control_type="Edit", found_index=0)
             input_area.click_input()
             time.sleep(0.2)
- 
+
             # 4. 全選択 → クリップボード経由で貼り付け
             send_keys('^a')
             time.sleep(0.1)
             pyperclip.copy(text)
             send_keys('^v')
             time.sleep(0.3)
- 
+
             # 5. 再生ショートカット(F5)を送信
             send_keys('{F5}')
- 
+
             return True
         except Exception as e:
             print(f"VOICEPEAK再生エラー: {e}")
             return False
- 
+
     def stop(self):
         """再生停止"""
         try:
