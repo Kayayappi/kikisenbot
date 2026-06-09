@@ -73,7 +73,7 @@ class VoiceroidController:
         try:
             # 1. VOICEPEAKに接続
             app = Application(backend="uia").connect(path=self.exe_name)
-            dlg = app.window(title_re=".*Voicepeak.*")
+            dlg = app.top_window()
             dlg.set_focus()
             time.sleep(0.3)
  
@@ -104,7 +104,7 @@ class VoiceroidController:
         """再生停止"""
         try:
             app = Application(backend="uia").connect(path=self.exe_name)
-            dlg = app.window(title_re=".*Voicepeak.*")
+            dlg = app.top_window()
             dlg.set_focus()
             send_keys('{F6}')
         except:
