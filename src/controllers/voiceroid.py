@@ -5,13 +5,13 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-# 感情プリセット定義
+# 感情プリセット定義（VOICEPEAKの実際の感情名を使用）
 EMOTION_PRESETS = {
-    "teto-overactive": "high=100,low=0,whisper=0,powerful=0,sweet=0",
-    "teto-low-key":    "high=0,low=100,whisper=0,powerful=0,sweet=0",
-    "teto-whisper":    "high=0,low=0,whisper=100,powerful=0,sweet=0",
-    "teto-powerful":   "high=0,low=0,whisper=0,powerful=100,sweet=0",
-    "teto-sweet":      "high=0,low=0,whisper=0,powerful=0,sweet=100",
+    "teto-overactive": "teto-overactive=100,teto-low-key=0,teto-whisper=0,teto-powerful=0,teto-sweet=0",
+    "teto-low-key":    "teto-overactive=0,teto-low-key=100,teto-whisper=0,teto-powerful=0,teto-sweet=0",
+    "teto-whisper":    "teto-overactive=0,teto-low-key=0,teto-whisper=100,teto-powerful=0,teto-sweet=0",
+    "teto-powerful":   "teto-overactive=0,teto-low-key=0,teto-whisper=0,teto-powerful=100,teto-sweet=0",
+    "teto-sweet":      "teto-overactive=0,teto-low-key=0,teto-whisper=0,teto-powerful=0,teto-sweet=100",
 }
 
 class VoiceroidController:
