@@ -14,14 +14,14 @@ EMOTION_BAR_VALUES = {
     "teto-sweet":      [0, 0, 0, 0, 100],
 }
 
-# 感情バーのpywinauto識別子 (High, Low, Whisper, Power, Sweet の順)
-# ※ VOICEPEAKのUIツリーで「感情」セクション内のCustomコントロール
-EMOTION_BAR_IDS = [
-    '感情Custom3',   # High
-    '感情Custom6',   # Low
-    '感情Custom9',   # Whisper
-    '感情Custom12',  # Power
-    '感情Custom15',  # Sweet
+# 感情バーの数値入力フィールド (High, Low, Whisper, Power, Sweet の順)
+# ※ VOICEPEAKのUIツリーで「感情」セクション内、各バー左の数値入力コントロール
+EMOTION_EDIT_IDS = [
+    '感情Custom2',   # High
+    '感情Custom5',   # Low
+    '感情Custom8',   # Whisper
+    '感情Custom11',  # Power
+    '感情Custom14',  # Sweet
 ]
 
 
@@ -39,7 +39,7 @@ class VoiceroidController:
 
     def set_emotion(self, dlg, emotion: str):
         """
-        VOICEPEAKの感情バーを直接操作して感情を設定する
+        VOICEPEAKの感情を数値入力フィールドに直接値を入力して設定する
 
         Args:
             dlg: VOICEPEAKのダイアログ
@@ -52,26 +52,22 @@ class VoiceroidController:
         values = EMOTION_BAR_VALUES.get(emotion, [0, 100, 0, 0, 0])
 
         try:
-            for bar_id, value in zip(EMOTION_BAR_IDS, values):
-                bar = dlg[bar_id]
-                rect = bar.rectangle()
-                width = rect.right - rect.left
-                height = rect.bottom - rect.top
-
-                # 値(0-100)に応じてバー上のクリック位置を計算
-                click_x = max(1, int(width * value / 100))
-                if click_x >= width:
-                    click_x = width - 1
-                click_y = height // 2
-
-                bar.click_input(coords=(click_x, click_y))
+            for edit_id, value in zip(EMOTION_EDIT_IDS, values):
+                edit = dlg[edit_id]
+                edit.click_input()
+                time.sleep(0.05)
+                send_keys('^a')
+                time.sleep(0.05)
+                send_keys(str(value), pause=0.02)
+                time.sleep(0.05)
+                send_keys('{TAB}')
                 time.sleep(0.1)
 
             self.current_emotion = emotion
-            print(f"  感情バー設定完了: {emotion}")
+            print(f"  感情数値設定完了: {emotion} -> {values}")
 
         except Exception as e:
-            print(f"  感情バー設定失敗（{emotion}）: {e}")
+            print(f"  感情数値設定失敗（{emotion}）: {e}")
 
     def speak(self, text, emotion: str = "teto-low-key"):
         """
