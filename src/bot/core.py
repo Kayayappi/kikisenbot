@@ -67,6 +67,32 @@ class MyBot(commands.Bot):
             return text[:MAX_SPEAK_LENGTH] + "、以下略"
         return text
 
+    @staticmethod
+    def _split_sentences(text: str) -> list[str]:
+        """テキストを文単位に分割（短すぎる断片は結合）"""
+        parts = re.split(r'(?<=[。！？!?\n])', text)
+        parts = [p.strip() for p in parts if p.strip()]
+
+        if not parts:
+            return [text]
+
+        # 短すぎる断片は前の文に結合してVOICEPEAK呼び出し回数を抑制
+        MIN_CHUNK_LENGTH = 8
+        merged: list[str] = []
+        current = ""
+        for part in parts:
+            current += part
+            if len(current) >= MIN_CHUNK_LENGTH:
+                merged.append(current)
+                current = ""
+        if current:
+            if merged:
+                merged[-1] += current
+            else:
+                merged.append(current)
+
+        return merged if merged else [text]
+
     # --- 音声キュー ---
 
     async def _speech_worker(self):
@@ -101,35 +127,55 @@ class MyBot(commands.Bot):
                 logger.error(f"Speech worker error: {e}")
 
     async def _generate_and_play(self, vc: discord.VoiceClient, text: str, emotion: str):
-        """音声ファイルを生成して再生"""
+        """文単位ストリーミング: 最初の文を即再生し、次の文を並列生成"""
+        sentences = self._split_sentences(text)
         loop = asyncio.get_event_loop()
-        wav_path = await loop.run_in_executor(
-            None, self.v_ctrl.create_voice_file, text, emotion
+
+        if len(sentences) <= 1:
+            wav_path = await loop.run_in_executor(
+                None, self.v_ctrl.create_voice_file, text, emotion
+            )
+            if wav_path and os.path.exists(wav_path):
+                logger.info(f"読み上げ再生: {wav_path} (emotion={emotion})")
+                await self._play_and_wait(vc, wav_path)
+                os.remove(wav_path)
+            else:
+                logger.warning(f"読み上げ: WAVファイル生成失敗 (emotion={emotion})")
+            return
+
+        logger.info(f"ストリーミング再生: {len(sentences)}文に分割 (emotion={emotion})")
+
+        # 最初の文の生成を開始
+        next_wav_future = loop.run_in_executor(
+            None, self.v_ctrl.create_voice_file, sentences[0], emotion
         )
 
-        if wav_path and os.path.exists(wav_path):
-            logger.info(f"読み上げ再生: {wav_path} (emotion={emotion})")
-            await self._play_and_wait(vc, wav_path)
-            os.remove(wav_path)
-        else:
-            logger.warning(f"読み上げ: WAVファイル生成失敗 (emotion={emotion})")
+        for i in range(len(sentences)):
+            wav_path = await next_wav_future
+
+            # 次の文の生成を先行開始（現在の再生中にバックグラウンドで実行）
+            if i + 1 < len(sentences):
+                next_wav_future = loop.run_in_executor(
+                    None, self.v_ctrl.create_voice_file, sentences[i + 1], emotion
+                )
+
+            if wav_path and os.path.exists(wav_path):
+                logger.info(f"ストリーミング [{i+1}/{len(sentences)}]: {wav_path}")
+                await self._play_and_wait(vc, wav_path)
+                os.remove(wav_path)
+            else:
+                logger.warning(f"ストリーミング [{i+1}/{len(sentences)}]: WAVファイル生成失敗")
 
     async def _handle_mention_speech(self, vc, clean_content, answer_text):
-        """メンション応答: 2つの音声を並列生成して高速化"""
+        """メンション応答: 聞き返し即再生 + 回答ストリーミング再生"""
         loop = asyncio.get_event_loop()
 
         re_ask = f"えーっと、{clean_content}？"
 
-        # 2つのVOICEPEAK呼び出しを同時に開始
-        wav_future_1 = loop.run_in_executor(
+        # 聞き返し音声を生成
+        wav_path1 = await loop.run_in_executor(
             None, self.v_ctrl.create_voice_file, re_ask, "teto-low-key"
         )
-        wav_future_2 = loop.run_in_executor(
-            None, self.v_ctrl.create_voice_file, answer_text, "teto-sweet"
-        )
-
-        # 聞き返し音声が先に完成 → 再生
-        wav_path1 = await wav_future_1
 
         if wav_path1 and os.path.exists(wav_path1):
             logger.info(f"メンション応答A再生: {wav_path1}")
@@ -141,14 +187,8 @@ class MyBot(commands.Bot):
         # 考えている風の間（0.8s→0.3sに短縮）
         await asyncio.sleep(0.3)
 
-        # 回答音声は並列生成済みなので即再生可能
-        wav_path2 = await wav_future_2
-        if wav_path2 and os.path.exists(wav_path2):
-            logger.info(f"メンション応答B再生: {wav_path2}")
-            await self._play_and_wait(vc, wav_path2)
-            os.remove(wav_path2)
-        else:
-            logger.warning(f"メンション応答B: WAVファイル生成失敗 (wav_path={wav_path2})")
+        # 回答音声もストリーミング再生
+        await self._generate_and_play(vc, answer_text, "teto-sweet")
 
     # --- イベントハンドラ ---
 

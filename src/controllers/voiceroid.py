@@ -18,7 +18,7 @@ class VoiceroidController:
     def __init__(self):
         self.voicepeak_path = r"C:\Program Files\VOICEPEAK\voicepeak.exe"
         self.narrator = "Kasane Teto"
-        self.speed = 135
+        self.speed = 150
         self.pitch = -75
 
     def create_voice_file(self, text, emotion: str = "teto-low-key") -> str:
