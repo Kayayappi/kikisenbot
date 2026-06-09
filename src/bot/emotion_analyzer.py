@@ -12,6 +12,17 @@ emotion_analyzer.py
 from google.cloud import language_v2
  
  
+# NL APIクライアントをシングルトンとしてキャッシュ（gRPC接続の再利用で高速化）
+_cached_client: language_v2.LanguageServiceClient | None = None
+
+
+def _get_client() -> language_v2.LanguageServiceClient:
+    global _cached_client
+    if _cached_client is None:
+        _cached_client = language_v2.LanguageServiceClient()
+    return _cached_client
+
+
 # 閾値設定（必要に応じて調整）
 SCORE_THRESHOLD = 0.25
 MAGNITUDE_THRESHOLD = 0.6
@@ -26,7 +37,7 @@ TETO_SWEET = "teto-sweet"
  
 def analyze_sentiment(text: str) -> dict:
     """GCP NL API でテキストの感情スコアを取得"""
-    client = language_v2.LanguageServiceClient()
+    client = _get_client()
  
     document = {
         "content": text,
