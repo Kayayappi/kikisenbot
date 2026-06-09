@@ -2,6 +2,7 @@ import os
 import sys
 # プロジェクトのルート（kikisenbot）と src フォルダを検索パスに強制登録
 sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+from src.bot.gemini import GeminiSummarizer # ファイル名に合わせて調整
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -9,7 +10,7 @@ import asyncio
 import config
 import re
 from src.controllers.voiceroid import VoiceroidController
-from src.bot.gemini import GeminiSummarizer # ファイル名に合わせて調整
+from src.bot.emotion_analyzer import get_teto_emotion
 
 # --- Cog（コグ）クラス ---
 class VoiceCog(commands.Cog):
@@ -90,7 +91,10 @@ class MyBot(commands.Bot):
 
         if message.guild and vc:
             text_to_speak = message.content
-
+ 
+            # ★ 感情分析（元テキストで判定）
+            emotion = get_teto_emotion(text_to_speak)
+ 
             # 1. URLが含まれている場合はGeminiで要約
             if re.search(self.url_pattern, text_to_speak):
                 text_to_speak = await self.gemini.get_summary(text_to_speak)
@@ -99,9 +103,8 @@ class MyBot(commands.Bot):
             if vc.is_playing():
                 vc.stop()
                 await asyncio.sleep(0.1)
-
+ 
             # 3. 再生用のソースを作成
-            # ※/streamで使っていた設定をここに持ってきます
             target_device = f'audio={config.VIRTUAL_DEVICE_NAME}'
             source = discord.FFmpegPCMAudio(
                 target_device,
@@ -109,21 +112,19 @@ class MyBot(commands.Bot):
                 before_options='-f dshow',
                 options=config.FFMPEG_STREAM_OPTIONS['options']
             )
-
+ 
             # 4. 読み上げ開始
             vc.play(source)
-
-            # 5. VOICEROIDに発話させる（同期処理を別スレッドで実行）
+ 
+            # 5. VOICEROIDに発話させる（★ emotion を渡す）
             loop = asyncio.get_event_loop()
-            await loop.run_in_executor(None, self.v_ctrl.speak, text_to_speak)
-
-            # 6. 【重要】VOICEROIDが喋り終わるまで待機
-            # 仮想デバイス側の「音」が止まるのを待つ仕組みがないため、
-            # v_ctrl.speak が「発話終了まで戻ってこない」仕様であればこれでOKです。
+            await loop.run_in_executor(None, self.v_ctrl.speak, text_to_speak, emotion)
+ 
+            # 6. 喋り終わるまで待機
             wait_time = len(text_to_speak) * 0.2 + 1.5
             await asyncio.sleep(wait_time)
-
-            # 7. 再生を停止してインジケーターを消す
+ 
+            # 7. 再生を停止
             vc.stop()
         
         await self.process_commands(message)
