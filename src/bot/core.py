@@ -115,3 +115,9 @@ class MyBot(commands.Bot):
                 os.remove(wav_path)
         
         await self.process_commands(message)
+
+    async def setup_hook(self):
+        await self.add_cog(VoiceCog(self))
+        MY_GUILD = discord.Object(id=973562119301787650)
+        self.tree.copy_global_to(guild=MY_GUILD)
+        await self.tree.sync(guild=MY_GUILD)
