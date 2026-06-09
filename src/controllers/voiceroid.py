@@ -1,6 +1,9 @@
 import subprocess
 import tempfile
 import os
+import logging
+
+logger = logging.getLogger(__name__)
 
 # 感情プリセット定義
 EMOTION_PRESETS = {
@@ -40,12 +43,22 @@ class VoiceroidController:
         ]
 
         try:
-            # バックグラウンドで音声ファイルを生成
-            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            logger.info(f"VOICEPEAK実行: narrator={self.narrator}, emotion={emotion}")
+            result = subprocess.run(cmd, capture_output=True, text=True)
+            if result.returncode != 0:
+                logger.error(f"VOICEPEAK異常終了 (code={result.returncode}): {result.stderr}")
             if os.path.exists(wav_path):
+                file_size = os.path.getsize(wav_path)
+                logger.info(f"WAVファイル生成完了: {wav_path} ({file_size} bytes)")
+                if file_size < 100:
+                    logger.warning(f"WAVファイルが小さすぎます ({file_size} bytes)。VOICEPEAKが正しく動作していない可能性があります")
+                    os.remove(wav_path)
+                    return None
                 return wav_path
+            else:
+                logger.error(f"WAVファイルが生成されませんでした: {wav_path}")
         except Exception as e:
-            print(f"VOICEPEAKファイル生成エラー: {e}")
+            logger.error(f"VOICEPEAKファイル生成エラー: {e}")
             if os.path.exists(wav_path):
                 os.remove(wav_path)
         

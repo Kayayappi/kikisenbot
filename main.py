@@ -1,5 +1,6 @@
 import sys
 import os
+import logging
 # プロジェクトのルート（kikisenbot）と src フォルダを検索パスに強制登録
 current_dir = os.path.dirname(os.path.abspath(__file__))
 if current_dir not in sys.path:
@@ -10,6 +11,13 @@ from dotenv import load_dotenv
 
 
 if __name__ == "__main__":
+    # ログ設定
+    logging.basicConfig(
+        level=logging.INFO,
+        format='[%(asctime)s] [%(levelname)-8s] %(name)s: %(message)s',
+        datefmt='%Y-%m-%d %H:%M:%S'
+    )
+
     # .envファイルから環境変数をロード
     load_dotenv()
 

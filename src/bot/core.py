@@ -8,8 +8,11 @@ from discord import app_commands
 from discord.ext import commands
 import asyncio
 import re
+import logging
 from src.controllers.voiceroid import VoiceroidController
 from src.bot.emotion_analyzer import get_teto_emotion
+
+logger = logging.getLogger(__name__)
 
 # --- Cog（コグ）クラス ---
 class VoiceCog(commands.Cog):
@@ -61,13 +64,15 @@ class MyBot(commands.Bot):
             wav_path1 = await loop.run_in_executor(None, self.v_ctrl.create_voice_file, re_ask, "teto-low-key")
             
             if wav_path1 and os.path.exists(wav_path1):
-                # 🔴 仮想デバイスではなく、WAVファイルを直接FFmpegに読み込ませる
-                source1 = discord.FFmpegPCMAudio(wav_path1, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
+                ffmpeg_path = os.getenv('FFMPEG_PATH', 'ffmpeg')
+                logger.info(f"メンション応答A再生: {wav_path1} (ffmpeg={ffmpeg_path})")
+                source1 = discord.FFmpegPCMAudio(wav_path1, executable=ffmpeg_path)
                 vc.play(source1)
-                # 🔴 再生が終わるまで待機
                 while vc.is_playing():
                     await asyncio.sleep(0.1)
-                os.remove(wav_path1) # 使用後に削除
+                os.remove(wav_path1)
+            else:
+                logger.warning(f"メンション応答A: WAVファイル生成失敗 (wav_path={wav_path1})")
             
             # 考えている風の間
             await asyncio.sleep(0.8)
@@ -75,12 +80,15 @@ class MyBot(commands.Bot):
             # B. Geminiの回答を喋る
             wav_path2 = await loop.run_in_executor(None, self.v_ctrl.create_voice_file, answer_text, "teto-sweet")
             if wav_path2 and os.path.exists(wav_path2):
-                source2 = discord.FFmpegPCMAudio(wav_path2, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
+                ffmpeg_path = os.getenv('FFMPEG_PATH', 'ffmpeg')
+                logger.info(f"メンション応答B再生: {wav_path2} (ffmpeg={ffmpeg_path})")
+                source2 = discord.FFmpegPCMAudio(wav_path2, executable=ffmpeg_path)
                 vc.play(source2)
-                # 再生が終わるまで待機
                 while vc.is_playing():
                     await asyncio.sleep(0.1)
-                os.remove(wav_path2) # 使用後に削除
+                os.remove(wav_path2)
+            else:
+                logger.warning(f"メンション応答B: WAVファイル生成失敗 (wav_path={wav_path2})")
 
             return
 
@@ -103,18 +111,20 @@ class MyBot(commands.Bot):
             wav_path = await loop.run_in_executor(None, self.v_ctrl.create_voice_file, text_to_speak, emotion)
             
             if wav_path and os.path.exists(wav_path):
-                # 🔴 WAVファイルを直接FFmpegに読み込ませて再生
-                source = discord.FFmpegPCMAudio(wav_path, executable=os.getenv('FFMPEG_PATH', 'ffmpeg'))
+                ffmpeg_path = os.getenv('FFMPEG_PATH', 'ffmpeg')
+                logger.info(f"読み上げ再生: {wav_path} (ffmpeg={ffmpeg_path}, emotion={emotion})")
+                source = discord.FFmpegPCMAudio(wav_path, executable=ffmpeg_path)
                 vc.play(source)
-                
-                # 🔴 再生が終わるまで待機
                 while vc.is_playing():
                     await asyncio.sleep(0.1)
-                    
-                # 🔴 終わったら一時ファイルを削除
                 os.remove(wav_path)
+            else:
+                logger.warning(f"読み上げ: WAVファイル生成失敗 (wav_path={wav_path}, emotion={emotion})")
         
         await self.process_commands(message)
+
+    async def on_ready(self):
+        logger.info(f"Bot起動完了: {self.user} (FFMPEG_PATH={os.getenv('FFMPEG_PATH', 'ffmpeg')})")
 
     async def setup_hook(self):
         await self.add_cog(VoiceCog(self))
