@@ -20,6 +20,13 @@ class VoiceroidController:
     def __init__(self):
         self.exe_name = "voicepeak.exe"
         self.current_emotion = None
+
+    def _get_main_dialog(self):
+        """VOICEPEAKのメインウィンドウを取得する"""
+        app = Application(backend="uia").connect(path=self.exe_name)
+        dlg = app.window(title_re=".*Voicepeak.*", found_index=0)
+        dlg.set_focus()
+        return dlg
  
     def set_emotion(self, dlg, emotion: str):
         """
@@ -72,9 +79,7 @@ class VoiceroidController:
         print(f"--- 読み上げ実行: {text[:10]}... (感情: {emotion}) ---")
         try:
             # 1. VOICEPEAKに接続
-            app = Application(backend="uia").connect(path=self.exe_name)
-            dlg = app.top_window()
-            dlg.set_focus()
+            dlg = self._get_main_dialog()
             time.sleep(0.3)
  
             # 2. ★ 感情プリセットを設定
@@ -103,9 +108,7 @@ class VoiceroidController:
     def stop(self):
         """再生停止"""
         try:
-            app = Application(backend="uia").connect(path=self.exe_name)
-            dlg = app.top_window()
-            dlg.set_focus()
+            dlg = self._get_main_dialog()
             send_keys('{F6}')
         except:
             pass
