@@ -18,14 +18,14 @@ class VoiceroidController:
     def __init__(self):
         self.voicepeak_path = r"C:\Program Files\VOICEPEAK\voicepeak.exe"
         self.narrator = "Kasane Teto"
-        self.speed = 150
-        self.pitch = -75
+        self.speed = 120
+        self.pitch = 0
 
-    def create_voice_file(self, text, emotion: str = "teto-low-key") -> str:
+    def create_voice_file(self, text, emotion: str = "teto-sweet") -> str:
         """
         VOICEPEAKで音声を生成し、生成された一時ファイルのパスを返す（再生はしない）
         """
-        emotion_str = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["teto-low-key"])
+        emotion_str = EMOTION_PRESETS.get(emotion, EMOTION_PRESETS["teto-sweet"])
 
         # Windowsにロックされない形の一時ファイルを作成
         tmp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
