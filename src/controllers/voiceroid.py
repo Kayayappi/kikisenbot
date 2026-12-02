@@ -16,7 +16,9 @@ EMOTION_PRESETS = {
 
 class VoiceroidController:
     def __init__(self):
-        self.voicepeak_path = r"C:\Program Files\VOICEPEAK\voicepeak.exe"
+        self.voicepeak_path = os.getenv(
+            "VOICEPEAK_PATH", r"C:\Program Files\VOICEPEAK\voicepeak.exe"
+        )
         self.narrator = "Kasane Teto"
         self.speed = 120
         self.pitch = 0

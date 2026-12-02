@@ -1,2 +1,19 @@
+# 機密情報
 .env
 config.py
+*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# 生成物
+saved_wavs/
+*.wav
+
+# エディタ / OS
+.vscode/
+.idea/
+Thumbs.db

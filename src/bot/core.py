@@ -239,7 +239,13 @@ class MyBot(commands.Bot):
         self._speech_worker_task = asyncio.create_task(self._speech_worker())
 
         await self.add_cog(VoiceCog(self))
-        MY_GUILD = discord.Object(id=973562119301787650)
-        self.tree.copy_global_to(guild=MY_GUILD)
-        await self.tree.sync(guild=MY_GUILD)
+        guild_id = os.getenv("GUILD_ID")
+        if guild_id:
+            # 指定サーバーに即時同期（開発用）
+            my_guild = discord.Object(id=int(guild_id))
+            self.tree.copy_global_to(guild=my_guild)
+            await self.tree.sync(guild=my_guild)
+        else:
+            # グローバル同期（反映に時間がかかる場合あり）
+            await self.tree.sync()
         logger.info("setup_hook完了: コグ登録 + コマンド同期 + 音声ワーカー起動")
